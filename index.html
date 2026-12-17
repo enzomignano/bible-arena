@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Bible Arena</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f20">
+<meta name="description" content="Bible Arena: quiz e giochi biblici da fare con gli amici, ognuno con il proprio telefono.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bible Arena">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Rajdhani:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="icon" viewBox="0 0 120 120">
+<rect width="120" height="120" rx="28" fill="#101635" stroke="#27305c" stroke-width="1.5"/>
+<path d="M29 89 Q14 58 36 26" stroke="#e6b450" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+<path d="M91 89 Q106 58 84 26" stroke="#e6b450" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+<ellipse cx="20" cy="74" rx="7" ry="3.6" fill="#e6b450" transform="rotate(-60 20 74)"/>
+<ellipse cx="18" cy="58" rx="7" ry="3.6" fill="#e6b450" transform="rotate(-80 18 58)"/>
+<ellipse cx="24" cy="41" rx="7" ry="3.6" fill="#e6b450" transform="rotate(-110 24 41)"/>
+<ellipse cx="100" cy="74" rx="7" ry="3.6" fill="#e6b450" transform="rotate(60 100 74)"/>
+<ellipse cx="102" cy="58" rx="7" ry="3.6" fill="#e6b450" transform="rotate(80 102 58)"/>
+<ellipse cx="96" cy="41" rx="7" ry="3.6" fill="#e6b450" transform="rotate(110 96 41)"/>
+<rect x="43" y="34" width="34" height="50" rx="4" fill="#e6b450"/>
+<rect x="43" y="34" width="7" height="50" rx="4" fill="#b8862b"/>
+<rect x="56" y="46" width="14" height="4" rx="2" fill="#101635"/>
+<rect x="56" y="54" width="14" height="4" rx="2" fill="#101635"/>
+</symbol></defs></svg>
+
+<div class="app">
+
+<section id="s-splash" class="on">
+  <svg class="ico" viewBox="0 0 120 120" aria-hidden="true">
+    <rect width="120" height="120" rx="28" fill="#101635" stroke="#27305c" stroke-width="1.5"/>
+    <path class="l1" d="M29 89 Q14 58 36 26" stroke="#e6b450" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+    <path class="l1" d="M91 89 Q106 58 84 26" stroke="#e6b450" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+    <ellipse class="lf" style="--d:0" cx="20" cy="74" rx="7" ry="3.6" fill="#e6b450" transform="rotate(-60 20 74)"/>
+    <ellipse class="lf" style="--d:1" cx="18" cy="58" rx="7" ry="3.6" fill="#e6b450" transform="rotate(-80 18 58)"/>
+    <ellipse class="lf" style="--d:2" cx="24" cy="41" rx="7" ry="3.6" fill="#e6b450" transform="rotate(-110 24 41)"/>
+    <ellipse class="lf" style="--d:0" cx="100" cy="74" rx="7" ry="3.6" fill="#e6b450" transform="rotate(60 100 74)"/>
+    <ellipse class="lf" style="--d:1" cx="102" cy="58" rx="7" ry="3.6" fill="#e6b450" transform="rotate(80 102 58)"/>
+    <ellipse class="lf" style="--d:2" cx="96" cy="41" rx="7" ry="3.6" fill="#e6b450" transform="rotate(110 96 41)"/>
+    <g class="bk">
+      <rect x="43" y="34" width="34" height="50" rx="4" fill="#e6b450"/>
+      <rect x="43" y="34" width="7" height="50" rx="4" fill="#b8862b"/>
+      <rect x="56" y="46" width="14" height="4" rx="2" fill="#101635"/>
+      <rect x="56" y="54" width="14" height="4" rx="2" fill="#101635"/>
+    </g>
+  </svg>
+  <h1 aria-label="Bible Arena"><span style="--i:0">B</span><span style="--i:1">i</span><span style="--i:2">b</span><span style="--i:3">l</span><span style="--i:4">e</span><span style="--i:5">&nbsp;</span><span style="--i:6">A</span><span style="--i:7">r</span><span style="--i:8">e</span><span style="--i:9">n</span><span style="--i:10">a</span></h1>
+  <p class="mut">La sfida biblica ha inizio!</p>
+</section>
+
+<section id="s-profile">
+  <h2>Il tuo profilo</h2>
+  <div class="av big" id="pf-me"></div>
+  <p class="mut" id="pf-pv"></p>
+  <input type="text" id="pf-name" placeholder="Il tuo nome" maxlength="14" autocomplete="off">
+  <p class="lab">Scegli un personaggio</p>
+  <div class="agrid" id="pf-grid"></div>
+  <div class="row">
+    <label class="ao" style="flex:1"><input type="file" accept="image/*" hidden id="pf-gal"><b>🖼️</b>Galleria</label>
+    <label class="ao" style="flex:1"><input type="file" accept="image/*" capture="user" hidden id="pf-cam"><b>📷</b>Scatta foto</label>
+  </div>
+  <button class="btn" style="margin-top:auto" data-a="profileOk">Continua</button>
+</section>
+
+<section id="s-home">
+  <svg class="ico" style="margin-top:20px" aria-hidden="true"><use href="#icon"/></svg>
+  <h1>Bible Arena</h1>
+  <p class="mut">Crea una stanza o entra con il codice</p>
+  <div class="pl pan" data-a="profile" style="cursor:pointer"><span id="hm-av"></span><span class="nm" id="hm-name"></span><span class="mut" style="font-size:15px">Modifica</span></div>
+  <div style="margin-top:auto;display:grid;gap:10px">
+    <button class="btn" data-a="create">Crea partita</button>
+    <input type="text" class="code" id="hm-code" placeholder="CODICE" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <button class="btn ghost" data-a="join">Entra con codice</button>
+  </div>
+</section>
+
+<section id="s-lobby">
+  <h2>Stanza</h2>
+  <div class="code" id="lb-code"></div>
+  <button class="btn ghost" style="padding:8px" data-a="share">Invita gli amici</button>
+  <div id="lb-ctl"></div>
+  <div class="pan" id="lb-pl"></div>
+  <div id="lb-foot" style="margin-top:auto"></div>
+</section>
+
+<section id="s-sess">
+  <div style="margin:auto;text-align:center">
+    <p class="mut" id="se-n"></p>
+    <div style="font-size:64px" id="se-e"></div>
+    <h1 class="sgt" id="se-g"></h1>
+    <p class="mut" id="se-d" style="margin-top:8px"></p>
+  </div>
+</section>
+
+<section id="s-vote">
+  <h2 id="vo-h">Scegli la tua categoria</h2>
+  <p class="mut" id="vo-s">Vince la categoria scelta dalla maggioranza</p>
+  <div class="bar"><i id="vo-bar"></i></div>
+  <div id="vo-pu"></div>
+  <div class="ctg" id="vo-t"></div>
+  <div class="pan" id="vo-r" style="display:none"></div>
+  <p class="mut" id="vo-n"></p>
+</section>
+
+<section id="s-game">
+  <div class="hud"><span id="gm-l"></span><span id="gm-r"></span></div>
+  <div class="bar"><i id="gm-bar"></i></div>
+  <div class="q" id="gm-q"></div>
+  <div class="prop" id="gm-p" style="display:none"></div>
+  <div class="ans" id="gm-a"></div>
+  <div id="gm-f"></div>
+</section>
+
+<section id="s-part">
+  <h2 id="pt-h"></h2>
+  <div class="row vw"><button class="seg on" data-a="view" data-v="0">Squadre</button><button class="seg" data-a="view" data-v="1">Singoli</button></div>
+  <div class="pan" id="pt-r"></div>
+  <div id="pt-f" style="margin-top:auto"></div>
+</section>
+
+<section id="s-final">
+  <h1>Classifica finale</h1>
+  <div class="pan" id="fn-r"></div>
+</section>
+
+<section id="s-win">
+  <div id="cf"></div>
+  <h2>Vincitore</h2>
+  <div class="cup">🏆</div>
+  <div class="wav" id="wn-a"></div>
+  <h1 id="wn-n"></h1>
+  <p class="mut" id="wn-s"></p>
+  <div class="row vw"><button class="seg on" data-a="view" data-v="0">Squadre</button><button class="seg" data-a="view" data-v="1">Singoli</button></div>
+  <div class="pan" id="wn-r"></div>
+  <div id="wn-f" style="display:grid;gap:10px;margin-top:8px"></div>
+</section>
+
+</div>
+
+<div id="toast" role="status"></div>
+<div class="ov" id="lost"><h2>Connessione persa</h2><p class="mut" id="lost-m"></p><button class="btn" data-a="retry">Riconnetti</button><button class="btn ghost" data-a="exit">Esci</button></div>
+
+<script src="peerjs.min.js"></script>
+<script src="questions.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
