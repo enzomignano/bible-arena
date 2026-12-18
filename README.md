@@ -5,6 +5,7 @@ Funziona su Android e iPhone dal browser e si installa come una vera app. Nessun
 ## Cosa c'è nella cartella
 - `index.html`, `style.css`, `app.js`, `engine.js`: l'app
 - `questions.js`: le 216 domande (categorie e livelli)
+- `content.js`: i contenuti di Chi sono? (30 personaggi) e Metti in ordine (24 serie)
 - `peerjs.min.js`: libreria per collegare i telefoni tra loro
 - `sw.js`, `manifest.webmanifest`, cartella `icons`: installazione e icona
 
@@ -19,7 +20,7 @@ Funziona su Android e iPhone dal browser e si installa come una vera app. Nessun
 2. Carica tutti i file (Add file → Upload files).
 3. Settings → Pages → Branch: main, cartella /(root) → Save. L'indirizzo compare dopo un minuto.
 
-Ogni volta che aggiorni i file, cambia `ba-v2` in `sw.js` (per esempio in `ba-v2`) così i telefoni scaricano la nuova versione.
+Ogni volta che aggiorni i file, cambia `ba-v5` in `sw.js` (per esempio in `ba-v5`) così i telefoni scaricano la nuova versione.
 
 ## 2) Installarla sul telefono
 - **Android (Chrome)**: menu ⋮ → Installa app.
@@ -34,5 +35,9 @@ Ogni volta che aggiorni i file, cambia `ba-v2` in `sw.js` (per esempio in `ba-v2
 ## Da sapere
 - Il telefono dell'amministratore tiene la partita: deve restare con l'app aperta e lo schermo acceso. Se la chiude, la partita finisce.
 - Per collegarsi serve internet (Wi-Fi o dati). L'incontro tra i telefoni usa il servizio gratuito pubblico di PeerJS: se dovesse essere lento o non raggiungibile, riprova dopo qualche minuto.
-- Giochi inclusi: Quiz lampo, Vero o falso, Elimina e indovina. Gli altri (Chi sono?, Metti in ordine, Dove si trova?) sono segnati "In arrivo".
+- Giochi inclusi: Quiz lampo, Vero o falso, Elimina e indovina, Chi sono? (indizi progressivi) e Metti in ordine. "Dove si trova?" (con la mappa) è segnato "In arrivo".
+- La domanda passa alla risposta quando hanno risposto tutti. Se manca un solo giocatore, aspetta al massimo 7 secondi.
+- Punti extra: Il più veloce (+30), Unico a saperlo (+40), Serie di 3 (+20), Sessione perfetta (+50), Voce della maggioranza (+10), Squadra in sintonia (+20, a squadre). Compaiono dopo ogni domanda e nelle classifiche.
+- A fine partita l'amministratore sceglie se la nuova partita cumula i punti della serata o ricomincia da zero (e può cambiare le squadre).
+- Tra una sessione e l'altra è l'amministratore a dare il via.
 - Le domande già uscite sul telefono dell'amministratore vengono evitate nelle partite successive.

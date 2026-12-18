@@ -10,7 +10,7 @@
   var PFX = "bible-arena-";
 
   var $ = function (i) { return document.getElementById(i); };
-  var S = { role: "", pid: "", me: null, key: "", eng: null, peer: null, conn: null, conns: {}, sent: {}, G: null, IM: {}, code: "", view: 0, puOn: false, myAns: null, myVote: null, barKey: "", fKey: "", wKey: "", timers: [], wake: null };
+  var S = { role: "", pid: "", me: null, key: "", eng: null, peer: null, conn: null, conns: {}, sent: {}, G: null, IM: {}, code: "", view: 0, puOn: false, myAns: null, ord: [], myVote: null, barKey: "", fKey: "", wKey: "", timers: [], wake: null };
 
   /* ---------- memoria locale ---------- */
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -37,6 +37,20 @@
   function isHost() { return S.role === "host"; }
   function startBar(id, ms) { var b = $(id); b.style.animation = "none"; void b.offsetWidth; b.style.animation = "t " + Math.max(300, ms) + "ms linear forwards"; }
   function clearTimers() { S.timers.forEach(clearTimeout); S.timers = []; }
+  function playerOf(G, id) { for (var i = 0; i < G.players.length; i++) if (G.players[i].id === id) return G.players[i]; return { id: id, name: "?", av: 0, img: 0 }; }
+  function bonusHtml(G, all) {
+    var L = G.bonus.filter(function (b) { return all || b.s === G.si; }), by = {}, order = [];
+    L.forEach(function (b) { if (!by[b.p]) { by[b.p] = {}; order.push(b.p); } var o = by[b.p][b.k] || (by[b.p][b.k] = { n: 0, v: 0 }); o.n++; o.v += b.v; });
+    if (!order.length) return '<p class="mut">Nessun bonus ' + (all ? "in questa partita" : "in questa sessione") + ".</p>";
+    var tot = {};
+    order.forEach(function (id) { tot[id] = 0; Object.keys(by[id]).forEach(function (k) { tot[id] += by[id][k].v; }); });
+    order.sort(function (a, b) { return tot[b] - tot[a]; });
+    return order.map(function (id) {
+      var chips = Object.keys(by[id]).map(function (k) { var o = by[id][k], B = E.BONUS[k]; return '<span class="pill">' + B.e + " " + B.n + (o.n > 1 ? " ×" + o.n : "") + " +" + o.v + "</span>"; }).join(" ");
+      var p = playerOf(G, id);
+      return '<div class="bn"><div class="pl">' + av(p, "s") + '<span class="nm">' + dn(p) + '</span><span class="sc">+' + tot[id] + '</span></div><div class="chips">' + chips + "</div></div>";
+    }).join("");
+  }
   function pName(G, id) { for (var i = 0; i < G.players.length; i++) if (G.players[i].id === id) return dn(G.players[i]); return ""; }
 
   /* ---------- profilo ---------- */
@@ -92,7 +106,7 @@
     S.peer = peer;
     peer.on("open", function () {
       S.code = code;
-      S.eng = E.create({ bank: BANK, code: code, emit: hostEmit, seenGet: seenGet, seenSet: seenSet });
+      S.eng = E.create({ bank: BANK, code: code, emit: hostEmit, seenGet: seenGet, seenSet: seenSet, extra: window.EXTRA });
       S.eng.addPlayer("host", { name: S.me.name, av: S.me.av, img: S.me.img, host: true });
       S.eng.emit(); keepAwake();
     });
@@ -200,13 +214,14 @@
       html += '<p class="lab">Difficoltà</p><div class="row">' + DIFF.map(function (d, i) { return '<button class="seg' + (c.diff === i ? " on" : "") + '" data-a="diff" data-v="' + i + '">' + d + "</button>"; }).join("") + "</div>";
       html += '<p class="lab">Giochi (ogni gioco è una sessione)</p><div class="games">';
       Object.keys(E.GAMES).forEach(function (k) { var g = E.GAMES[k]; html += '<button class="g' + (c.games.indexOf(k) >= 0 ? " on" : "") + '" data-a="game" data-v="' + k + '"><b>' + g.e + "</b><span>" + g.n + "<small>" + g.d + "</small></span></button>"; });
-      [["🕵️", "Chi sono?"], ["📜", "Metti in ordine"], ["🗺️", "Dove si trova?"]].forEach(function (g) { html += '<div class="g soon"><b>' + g[0] + "</b><span>" + g[1] + "<small>In arrivo</small></span></div>"; });
+      [["🗺️", "Dove si trova?"]].forEach(function (g) { html += '<div class="g soon"><b>' + g[0] + "</b><span>" + g[1] + "<small>In arrivo</small></span></div>"; });
       html += "</div>";
     } else {
       html += '<div class="pan"><p>Modalità: <b>' + (c.teams ? "a squadre (" + c.nt + ")" : "singoli") + "</b></p><p>Difficoltà: <b>" + DIFF[c.diff] + "</b></p><p>Giochi: <b>" + c.games.map(function (k) { return E.GAMES[k].n; }).join(", ") + "</b></p></div>";
     }
     $("lb-ctl").innerHTML = html;
     $("lb-pl").innerHTML = '<p class="lab">Giocatori (' + G.players.length + ")</p>" + listHtml(G, h && c.teams && c.assign === "m");
+    $("lb-tot").innerHTML = G.keep ? '<p class="lab" style="margin-top:10px">Partita n° ' + G.round + " · punti cumulati della serata</p><div class=\"pan\">" + rowsHtml(G, false) + "</div>" : "";
     $("lb-foot").innerHTML = h ? '<button class="btn" data-a="start">Inizia la partita</button>' : '<p class="mut">In attesa che l’amministratore inizi…</p>';
   }
 
@@ -228,7 +243,7 @@
       $("vo-h").textContent = p && p.spec ? "Gli altri scelgono la categoria" : (S.myVote === null ? "Scegli la tua categoria" : "Voto inviato");
       $("vo-s").textContent = "Vince la categoria scelta dalla maggioranza";
       $("vo-t").style.display = "grid"; $("vo-r").style.display = "none";
-      $("vo-t").innerHTML = CAT.map(function (c, i) { return '<button class="ct' + (S.myVote === i ? " on" : "") + '"' + (canVote ? ' data-a="vote" data-v="' + i + '"' : " disabled") + "><b>" + c[1] + "</b>" + c[0] + "</button>"; }).join("");
+      $("vo-t").innerHTML = CAT.map(function (c, i) { if (G.cats.indexOf(i) < 0) return ""; return '<button class="ct' + (S.myVote === i ? " on" : "") + '"' + (canVote ? ' data-a="vote" data-v="' + i + '"' : " disabled") + "><b>" + c[1] + "</b>" + c[0] + "</button>"; }).join("");
       $("vo-pu").innerHTML = p && !p.spec ? '<button class="btn ghost pu' + (S.puOn ? " on" : "") + '"' + (p.pu && S.myVote === null ? ' data-a="pu"' : " disabled") + ">" + (p.pu ? "⚡ Power-up: la mia categoria ha la priorità" : "⚡ Power-up già usato") + "</button>" : "";
       var n = G.players.filter(function (x) { return !x.spec && x.conn; }).length;
       $("vo-n").textContent = G.voted.length + " / " + n + " hanno votato";
@@ -237,54 +252,86 @@
       $("vo-t").style.display = "none"; $("vo-pu").innerHTML = ""; $("vo-r").style.display = "block"; $("vo-n").textContent = "";
       $("vo-h").textContent = CAT[w][1] + " " + CAT[w][0];
       $("vo-s").textContent = G.catBy === "power" ? "⚡ Priorità di " + pName(G, G.puBy) : G.catBy === "majority" ? "Scelta dalla maggioranza" : G.catBy === "tie" ? "Parità: estratta a sorte" : "Nessun voto: estratta a sorte";
-      $("vo-r").innerHTML = CAT.map(function (c, k) { return '<div class="vb' + (k === w ? " w" : "") + '"><span>' + c[1] + " " + c[0] + '</span><i style="--w:' + (G.counts[k] / tot * 100) + '%"></i><b>' + G.counts[k] + "</b></div>"; }).join("");
+      $("vo-r").innerHTML = CAT.map(function (c, k) { if (G.cats.indexOf(k) < 0) return ""; return '<div class="vb' + (k === w ? " w" : "") + '"><span>' + c[1] + " " + c[0] + '</span><i style="--w:' + (G.counts[k] / tot * 100) + '%"></i><b>' + G.counts[k] + "</b></div>"; }).join("");
     }
   }
 
+  function okPick(G, id) {
+    var pk = G.res.picks[id];
+    if (pk === undefined) return null;
+    if (G.q.k === "order") return pk.every(function (x, j) { return x === G.res.c[j]; });
+    return pk === G.res.c;
+  }
+  function rOrder(G, res, spec) {
+    var q = G.q, a = $("gm-a"), h = "";
+    a.className = "ans";
+    if (res) {
+      a.innerHTML = G.res.c.map(function (ix, k) { return '<div class="a ok" style="padding:10px 14px"><b>' + (k + 1) + ".</b> " + esc(q.opts[ix]) + "</div>"; }).join("");
+      return;
+    }
+    var sent = S.myAns !== null;
+    h = q.opts.map(function (o, i) {
+      var pos = S.ord.indexOf(i);
+      return '<button class="a' + (pos >= 0 ? " me" : "") + '"' + (!spec && !sent && pos < 0 ? ' data-a="ord" data-v="' + i + '"' : " disabled") + ">" + (pos >= 0 ? "<b>" + (pos + 1) + ".</b> " : "") + esc(o) + "</button>";
+    }).join("");
+    if (!spec && !sent) h += '<div class="row"><button class="btn ghost" data-a="ordundo"' + (S.ord.length ? "" : " disabled") + '>↩ Annulla</button><button class="btn" data-a="ordok"' + (S.ord.length === q.opts.length ? "" : " disabled") + ">Conferma</button></div>";
+    a.innerHTML = h;
+  }
   function rGame(G) {
     show("s-game");
     var q = G.q, res = G.phase === "qres", p = meP(), spec = !p || p.spec, key = G.si + "-" + q.i;
-    if (S.barKey !== "q" + key) { S.barKey = "q" + key; S.myAns = null; startBar("gm-bar", G.rem); }
+    if (S.barKey !== "q" + key) { S.barKey = "q" + key; S.myAns = null; S.ord = []; startBar("gm-bar", G.rem); }
     $("gm-bar").parentNode.style.visibility = res ? "hidden" : "visible";
     $("gm-l").textContent = E.GAMES[G.game].n + " · " + CAT[G.cat][0] + " · " + (q.i + 1) + "/" + q.n;
     $("gm-r").textContent = p && !p.spec ? "⭐ " + p.score : DIFF[G.cfg.diff];
     $("gm-q").textContent = q.text;
     var pr = $("gm-p");
-    if (q.k === "tf") { pr.style.display = "block"; pr.textContent = "Risposta proposta: " + q.prop; } else pr.style.display = "none";
-    var a = $("gm-a"); a.className = "ans" + (q.k === "tf" ? " two" : "");
-    a.innerHTML = q.opts.map(function (o, i) {
-      var c = "a";
-      if (res) { if (i === G.res.c) c += " ok"; else if (S.myAns === i) c += " bad"; else c += " no"; }
-      else if (G.q.hid.indexOf(i) >= 0) c += " gone";
-      else if (S.myAns === i) c += " me";
-      else if (S.myAns !== null) c += " no";
-      var can = !res && !spec && S.myAns === null && G.q.hid.indexOf(i) < 0;
-      return '<button class="' + c + '"' + (can ? ' data-a="ans" data-v="' + i + '"' : " disabled") + ">" + esc(o) + "</button>";
-    }).join("");
+    if (q.k === "tf") { pr.style.display = "block"; pr.style.fontSize = ""; pr.textContent = "Risposta proposta: " + q.prop; }
+    else if (q.k === "who") { pr.style.display = "block"; pr.style.fontSize = "18px"; pr.innerHTML = q.clues.map(function (c, i) { return '<div style="text-align:left;margin:4px 0"><b>' + (i + 1) + ".</b> " + esc(c) + "</div>"; }).join(""); }
+    else pr.style.display = "none";
+    var a = $("gm-a");
+    if (q.k === "order") rOrder(G, res, spec);
+    else {
+      a.className = "ans" + (q.k === "tf" ? " two" : "");
+      a.innerHTML = q.opts.map(function (o, i) {
+        var c = "a";
+        if (res) { if (i === G.res.c) c += " ok"; else if (S.myAns === i) c += " bad"; else c += " no"; }
+        else if (G.q.hid.indexOf(i) >= 0) c += " gone";
+        else if (S.myAns === i) c += " me";
+        else if (S.myAns !== null) c += " no";
+        var can = !res && !spec && S.myAns === null && G.q.hid.indexOf(i) < 0;
+        return '<button class="' + c + '"' + (can ? ' data-a="ans" data-v="' + i + '"' : " disabled") + ">" + esc(o) + "</button>";
+      }).join("");
+    }
     var f = "";
     if (res) {
-      var g = G.res.gain[S.pid] || 0, picks = G.res.picks;
+      var g = G.res.gain[S.pid] || 0;
       if (!spec) f += '<div class="gain ' + (g ? "p" : "z") + '">' + (g ? "+" + g : "Nessun punto") + "</div>";
+      if (q.k === "order" && !spec && G.res.picks[S.pid]) { var n = 0; G.res.picks[S.pid].forEach(function (x, j) { if (x === G.res.c[j]) n++; }); f += '<p class="mut">Posizioni giuste: ' + n + "/" + q.opts.length + "</p>"; }
       f += '<p class="mut">' + esc(G.res.r) + "</p>";
+      if (G.res.bonus && G.res.bonus.length) f += '<div class="pan" style="padding:6px 10px">' + G.res.bonus.map(function (b) { var B = E.BONUS[b.k]; return '<div class="pl">' + av(playerOf(G, b.p), "s") + '<span class="nm">' + dn(playerOf(G, b.p)) + '</span><span class="pill">' + B.e + " " + B.n + " +" + b.v + "</span></div>"; }).join("") + "</div>";
       f += '<div class="mem" style="justify-content:center;flex-wrap:wrap;margin-top:6px">' + G.players.filter(function (x) { return !x.spec; }).map(function (x) {
-        var ok = picks[x.id] === G.res.c; return '<span class="chip">' + av(x, "s") + (picks[x.id] === undefined ? "⏱️" : ok ? "✅" : "❌") + "</span>";
+        var ok = okPick(G, x.id); return '<span class="chip">' + av(x, "s") + (ok === null ? "⏱️" : ok ? "✅" : "❌") + "</span>";
       }).join(" ") + "</div>";
     } else {
-      var n = G.players.filter(function (x) { return !x.spec && x.conn; }).length;
-      f += '<p class="mut">' + (S.myAns !== null ? "Risposta inviata · " : "") + G.answered.length + " / " + n + " hanno risposto</p>";
+      var live = G.players.filter(function (x) { return !x.spec && x.conn; });
+      var pend = live.filter(function (x) { return G.answered.indexOf(x.id) < 0; });
+      f += '<p class="mut">' + (S.myAns !== null ? "Risposta inviata · " : "") + G.answered.length + " / " + live.length + " hanno risposto</p>";
+      if (S.myAns !== null && pend.length) f += '<p class="mut">Aspettiamo: ' + pend.map(function (x) { return dn(x); }).join(", ") + (pend.length === 1 ? " (al massimo 7 secondi)" : "") + "</p>";
       if (spec) f += '<p class="mut">Stai conducendo la partita.</p>';
     }
     $("gm-f").innerHTML = f;
   }
 
   function rowsHtml(G, an) {
-    var R = E.ranks(G), items;
+    var R = E.ranks(G), items, dl = G.keep && G.phase !== "lobby";
+    function dd(v) { return dl && v ? '<small class="mut"> +' + v + "</small>" : ""; }
     if (G.cfg.teams && S.view === 1) {
-      items = R.players.map(function (p) { return { a: av(p, "s"), n: dn(p), s: p.score, t: '<span class="tm" style="background:' + TC[p.team] + '">' + esc(G.tn[p.team]) + "</span>" }; });
+      items = R.players.map(function (p) { return { a: av(p, "s"), n: dn(p), s: p.score, d: p.score - (p.base || 0), t: '<span class="tm" style="background:' + TC[p.team] + '">' + esc(G.tn[p.team]) + "</span>" }; });
     } else if (G.cfg.teams) {
-      items = R.teams.map(function (t) { return { a: '<span class="mem">' + t.members.map(function (p) { return av(p, "s"); }).join("") + "</span>", n: "Squadra " + esc(t.name), s: t.score, t: "" }; });
-    } else items = R.players.map(function (p) { return { a: av(p, "s"), n: dn(p), s: p.score, t: "" }; });
-    return items.map(function (r, i) { return '<div class="rk' + (an ? " hid" : "") + '"><span class="n">' + (i + 1) + "</span>" + r.a + '<span class="nm">' + r.n + "</span>" + r.t + '<span class="sc">' + r.s + "</span></div>"; }).join("");
+      items = R.teams.map(function (t) { return { a: '<span class="mem">' + t.members.map(function (p) { return av(p, "s"); }).join("") + "</span>", n: "Squadra " + esc(t.name), s: t.score, d: t.members.reduce(function (x, p) { return x + p.score - (p.base || 0); }, 0), t: "" }; });
+    } else items = R.players.map(function (p) { return { a: av(p, "s"), n: dn(p), s: p.score, d: p.score - (p.base || 0), t: "" }; });
+    return items.map(function (r, i) { return '<div class="rk' + (an ? " hid" : "") + '"><span class="n">' + (i + 1) + "</span>" + r.a + '<span class="nm">' + r.n + "</span>" + r.t + '<span class="sc">' + r.s + dd(r.d) + "</span></div>"; }).join("");
   }
 
   function rPart(G) {
@@ -292,7 +339,11 @@
     var last = G.si >= G.ns - 1;
     $("pt-h").textContent = "Classifica parziale · sessione " + (G.si + 1) + "/" + G.ns;
     $("pt-r").innerHTML = rowsHtml(G, false);
-    $("pt-f").innerHTML = isHost() ? '<button class="btn" data-a="next">' + (last ? "Classifica finale" : "Sessione successiva") + "</button>" : '<p class="mut">In attesa dell’amministratore…</p>';
+    $("pt-b").innerHTML = bonusHtml(G, false);
+    var ng = last ? null : E.GAMES[G.cfg.games[G.si + 1]];
+    $("pt-f").innerHTML = isHost()
+      ? '<p class="mut" style="margin-bottom:8px">Aspetta che tutti abbiano finito e commentate la classifica, poi dai il via.</p><button class="btn" data-a="next">' + (last ? "Classifica finale ▶" : "Via alla sessione successiva ▶") + "</button>"
+      : '<p class="mut">In attesa del via dell’amministratore' + (ng ? " · prossimo gioco: " + ng.n : "") + "…</p>";
   }
 
   function rFinal(G) {
@@ -300,6 +351,9 @@
     if (S.fKey === "f" + G.code) return;
     S.fKey = "f" + G.code; clearTimers();
     $("fn-r").innerHTML = rowsHtml(G, true);
+    var nrow = G.cfg.teams ? E.ranks(G).teams.length : E.ranks(G).players.length;
+    $("fn-b").style.display = "none"; $("fn-b").innerHTML = '<p class="lab">Bonus ottenuti</p>' + bonusHtml(G, true);
+    S.timers.push(setTimeout(function () { $("fn-b").style.display = "block"; }, 600 + nrow * 900));
     var el = [].slice.call($("fn-r").children);
     el.forEach(function (x, k) { S.timers.push(setTimeout(function () { x.classList.remove("hid"); x.classList.add("rv"); }, 600 + (el.length - 1 - k) * 900)); });
   }
@@ -310,9 +364,10 @@
     if (!w) return;
     $("wn-a").innerHTML = (G.cfg.teams ? w.members : [w]).map(function (p) { return av(p, "xl"); }).join("");
     $("wn-n").textContent = G.cfg.teams ? "Squadra " + w.name : (imgOf(w) ? w.name : AV[w.av][0] + " (" + w.name + ")");
-    $("wn-s").textContent = w.score + " punti";
+    $("wn-s").textContent = w.score + " punti" + (G.keep ? " (totale della serata)" : "");
     $("wn-r").innerHTML = rowsHtml(G, false);
-    $("wn-f").innerHTML = (isHost() ? '<button class="btn" data-a="rematch">Rivincita</button>' : '<p class="mut">L’amministratore può avviare la rivincita.</p>') + '<button class="btn ghost" data-a="exit">Esci</button>';
+    $("wn-b").innerHTML = bonusHtml(G, true);
+    $("wn-f").innerHTML = (isHost() ? '<p class="mut">Nuova partita:</p><button class="btn" data-a="rematch" data-v="1">Cumula i punti della serata</button><button class="btn ghost" data-a="rematch" data-v="0">Ricomincia da zero</button><p class="mut" style="font-size:15px">Nella schermata successiva puoi anche cambiare le squadre.</p>' : '<p class="mut">L’amministratore può avviare una nuova partita, con i punti cumulati o da zero.</p>') + '<button class="btn ghost" data-a="exit">Esci</button>';
     if (S.wKey !== "w" + G.code + G.si) {
       S.wKey = "w" + G.code + G.si;
       var c = "", k, col = ["#e6b450", "#2dc5b4", "#e8643c", "#9b7cf0"];
@@ -356,9 +411,12 @@
       case "pu": S.puOn = !S.puOn; rVote(G); break;
       case "vote": p = meP(); S.myVote = +v; send({ t: "vote", c: +v, pu: S.puOn && p && p.pu }); rVote(G); break;
       case "ans": S.myAns = +v; send({ t: "ans", i: +v }); rGame(G); break;
+      case "ord": if (S.ord.indexOf(+v) < 0 && S.myAns === null) S.ord.push(+v); rGame(G); break;
+      case "ordundo": if (S.myAns === null) S.ord.pop(); rGame(G); break;
+      case "ordok": if (S.myAns === null && S.ord.length === G.q.opts.length) { S.myAns = 1; send({ t: "ans", o: S.ord }); rGame(G); } break;
       case "view": S.view = +v; render(G); break;
       case "next": e.next(); break;
-      case "rematch": e.rematch(); break;
+      case "rematch": e.rematch(v === "1"); break;
       case "retry": $("lost").classList.remove("on"); if (S.role === "client") joinGame(S.code); break;
       case "exit": location.reload(); break;
     }

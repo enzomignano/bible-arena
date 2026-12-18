@@ -90,6 +90,7 @@
   <button class="btn ghost" style="padding:8px" data-a="share">Invita gli amici</button>
   <div id="lb-ctl"></div>
   <div class="pan" id="lb-pl"></div>
+  <div id="lb-tot"></div>
   <div id="lb-foot" style="margin-top:auto"></div>
 </section>
 
@@ -125,12 +126,15 @@
   <h2 id="pt-h"></h2>
   <div class="row vw"><button class="seg on" data-a="view" data-v="0">Squadre</button><button class="seg" data-a="view" data-v="1">Singoli</button></div>
   <div class="pan" id="pt-r"></div>
+  <p class="lab">Bonus ottenuti in questa sessione</p>
+  <div class="pan" id="pt-b"></div>
   <div id="pt-f" style="margin-top:auto"></div>
 </section>
 
 <section id="s-final">
   <h1>Classifica finale</h1>
   <div class="pan" id="fn-r"></div>
+  <div class="pan" id="fn-b" style="display:none"></div>
 </section>
 
 <section id="s-win">
@@ -142,6 +146,8 @@
   <p class="mut" id="wn-s"></p>
   <div class="row vw"><button class="seg on" data-a="view" data-v="0">Squadre</button><button class="seg" data-a="view" data-v="1">Singoli</button></div>
   <div class="pan" id="wn-r"></div>
+  <p class="lab">Bonus ottenuti in tutta la partita</p>
+  <div class="pan" id="wn-b"></div>
   <div id="wn-f" style="display:grid;gap:10px;margin-top:8px"></div>
 </section>
 
@@ -152,6 +158,7 @@
 
 <script src="peerjs.min.js"></script>
 <script src="questions.js"></script>
+<script src="content.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>
 </body>

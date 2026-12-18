@@ -86,3 +86,6 @@ input.code{font:800 30px Cinzel,Georgia,serif;letter-spacing:8px;text-transform:
 #toast.on{opacity:1}
 .ov{position:fixed;inset:0;background:rgba(11,15,32,.92);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:24px;z-index:30;text-align:center}.ov.on{display:flex}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}.l1{stroke-dashoffset:0!important}.lf{opacity:1!important}}
+
+.bn{padding:6px 0;border-bottom:1px solid var(--line)}.bn:last-child{border:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding-left:40px}
