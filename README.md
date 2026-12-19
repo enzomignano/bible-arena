@@ -20,7 +20,7 @@ Funziona su Android e iPhone dal browser e si installa come una vera app. Nessun
 2. Carica tutti i file (Add file → Upload files).
 3. Settings → Pages → Branch: main, cartella /(root) → Save. L'indirizzo compare dopo un minuto.
 
-Ogni volta che aggiorni i file, cambia `ba-v5` in `sw.js` (per esempio in `ba-v5`) così i telefoni scaricano la nuova versione.
+Ogni volta che aggiorni i file, cambia `ba-v6` in `sw.js` (per esempio in `ba-v6`) così i telefoni scaricano la nuova versione.
 
 ## 2) Installarla sul telefono
 - **Android (Chrome)**: menu ⋮ → Installa app.
@@ -36,7 +36,7 @@ Ogni volta che aggiorni i file, cambia `ba-v5` in `sw.js` (per esempio in `ba-v5
 - Il telefono dell'amministratore tiene la partita: deve restare con l'app aperta e lo schermo acceso. Se la chiude, la partita finisce.
 - Per collegarsi serve internet (Wi-Fi o dati). L'incontro tra i telefoni usa il servizio gratuito pubblico di PeerJS: se dovesse essere lento o non raggiungibile, riprova dopo qualche minuto.
 - Giochi inclusi: Quiz lampo, Vero o falso, Elimina e indovina, Chi sono? (indizi progressivi) e Metti in ordine. "Dove si trova?" (con la mappa) è segnato "In arrivo".
-- La domanda passa alla risposta quando hanno risposto tutti. Se manca un solo giocatore, aspetta al massimo 7 secondi.
+- In ogni sessione ognuno va avanti da solo, al proprio ritmo, senza aspettare gli altri. Quando tutti hanno finito compare la classifica parziale (se manca un solo giocatore, si aspetta al massimo 20 secondi). Il via alla sessione successiva lo dà l'amministratore.
 - Punti extra: Il più veloce (+30), Unico a saperlo (+40), Serie di 3 (+20), Sessione perfetta (+50), Voce della maggioranza (+10), Squadra in sintonia (+20, a squadre). Compaiono dopo ogni domanda e nelle classifiche.
 - A fine partita l'amministratore sceglie se la nuova partita cumula i punti della serata o ricomincia da zero (e può cambiare le squadre).
 - Tra una sessione e l'altra è l'amministratore a dare il via.

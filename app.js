@@ -10,7 +10,7 @@
   var PFX = "bible-arena-";
 
   var $ = function (i) { return document.getElementById(i); };
-  var S = { role: "", pid: "", me: null, key: "", eng: null, peer: null, conn: null, conns: {}, sent: {}, G: null, IM: {}, code: "", view: 0, puOn: false, myAns: null, ord: [], myVote: null, barKey: "", fKey: "", wKey: "", timers: [], wake: null };
+  var S = { role: "", pid: "", me: null, key: "", eng: null, peer: null, conn: null, conns: {}, sent: {}, G: null, IM: {}, code: "", view: 0, puOn: false, myAns: null, ord: [], myVote: null, v: null, fb: null, t0: 0, sent: false, sel: null, vseq: 0, bk: -1, sig: 0, to: null, tick: null, barKey: "", fKey: "", wKey: "", timers: [], wake: null };
 
   /* ---------- memoria locale ---------- */
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -98,6 +98,10 @@
       } catch (e) { }
     }
   }
+  function hostPm(pid, m) {
+    if (pid === "host") { if (m.t === "v") onView(m.v); else onFb(m); }
+    else { var c = S.conns[pid]; if (c && c.open) { try { c.send(m); } catch (e) { } } }
+  }
   function hostEmit(G, rv) { render(G); broadcast(G, rv); }
   function hostStart(tries) {
     var code = genCode(), peer;
@@ -106,7 +110,7 @@
     S.peer = peer;
     peer.on("open", function () {
       S.code = code;
-      S.eng = E.create({ bank: BANK, code: code, emit: hostEmit, seenGet: seenGet, seenSet: seenSet, extra: window.EXTRA });
+      S.eng = E.create({ bank: BANK, code: code, emit: hostEmit, seenGet: seenGet, seenSet: seenSet, extra: window.EXTRA, pm: hostPm });
       S.eng.addPlayer("host", { name: S.me.name, av: S.me.av, img: S.me.img, host: true });
       S.eng.emit(); keepAwake();
     });
@@ -124,7 +128,7 @@
           if (S.conns[m.key] && S.conns[m.key] !== conn) { try { S.conns[m.key].close(); } catch (e) { } }
           S.conns[m.key] = conn; conn._pid = m.key; delete S.sent[m.key];
           conn.send({ t: "hi", pid: m.key, code: S.code });
-          S.eng.emit();
+          S.eng.emit(); S.eng.resend(m.key);
         } else if (conn._pid) S.eng.onMsg(conn._pid, m);
       });
       function gone() { var id = conn._pid; if (id && S.conns[id] === conn) { delete S.conns[id]; S.eng.setConn(id, false); } }
@@ -150,6 +154,8 @@
         if (!m) return;
         if (m.t === "imgs") { for (var k in m.m) S.IM[k] = m.m[k]; }
         else if (m.t === "s") render(m.s);
+        else if (m.t === "v") onView(m.v);
+        else if (m.t === "fb") onFb(m);
         else if (m.t === "err") { toast(m.m); S.exitClean = true; fail(m.m); }
       });
       conn.on("close", function () { if (joined) lost("L’amministratore non è più raggiungibile."); });
@@ -172,7 +178,7 @@
     if (ph === "lobby") rLobby(G);
     else if (ph === "sess") rSess(G);
     else if (ph === "vote" || ph === "voteres") rVote(G);
-    else if (ph === "q" || ph === "qres") rGame(G);
+    else if (ph === "q") rQ(G);
     else if (ph === "part") rPart(G);
     else if (ph === "final") rFinal(G);
     else if (ph === "win") rWin(G);
@@ -198,7 +204,7 @@
   }
 
   function rLobby(G) {
-    show("s-lobby"); S.fKey = ""; S.wKey = ""; S.barKey = ""; clearTimers();
+    show("s-lobby"); S.fKey = ""; S.wKey = ""; S.barKey = ""; S.v = null; S.fb = null; clearTimers();
     var c = G.cfg, h = isHost(), html = "";
     $("lb-code").textContent = G.code;
     if (h) {
@@ -230,7 +236,7 @@
     var g = E.GAMES[G.game];
     $("se-n").textContent = "Sessione " + (G.si + 1) + " di " + G.ns;
     $("se-e").textContent = g.e; $("se-g").textContent = g.n; $("se-d").textContent = g.d;
-    S.puOn = false; S.myVote = null; S.myAns = null;
+    S.puOn = false; S.myVote = null; S.myAns = null; S.v = null; S.fb = null; S.sent = false; clearTimeout(S.to); clearInterval(S.tick);
   }
 
   function rVote(G) {
@@ -256,70 +262,81 @@
     }
   }
 
-  function okPick(G, id) {
-    var pk = G.res.picks[id];
-    if (pk === undefined) return null;
-    if (G.q.k === "order") return pk.every(function (x, j) { return x === G.res.c[j]; });
-    return pk === G.res.c;
+  function progHtml(G) {
+    return G.players.filter(function (x) { return !x.spec; }).map(function (x) {
+      return '<div class="pl' + (x.conn ? "" : " dim") + '">' + av(x) + '<span class="nm">' + dn(x) + '</span><span class="pill">' + (x.done ? "✅ finito" : x.k + "/" + G.nq) + "</span></div>";
+    }).join("");
   }
-  function rOrder(G, res, spec) {
-    var q = G.q, a = $("gm-a"), h = "";
+  function el() { return Math.max(0, performance.now() - S.t0); }
+  function tsig(v) { var e = el(); return v.k === "who" ? Math.min(3, Math.floor(e / 6000)) : v.k === "elim" ? (e >= 8500 ? 2 : e >= 4500 ? 1 : 0) : 0; }
+  function onView(v) {
+    clearTimeout(S.to); clearInterval(S.tick);
+    S.v = v; S.fb = null; S.sent = false; S.sel = null; S.ord = []; S.t0 = performance.now(); S.vseq++;
+    if (v.dur) {
+      S.to = setTimeout(function () { if (S.v === v && !S.sent) { S.sent = true; send({ t: "ans", q: v.i, i: -1, ms: v.dur }); if (S.G && S.G.phase === "q") rQ(S.G); } }, v.dur + 300);
+      S.tick = setInterval(function () { if (S.v === v && !S.sent && S.G && S.G.phase === "q" && tsig(v) !== S.sig) rQ(S.G); }, 400);
+    }
+    if (S.G && S.G.phase === "q") rQ(S.G);
+  }
+  function onFb(m) {
+    clearTimeout(S.to); clearInterval(S.tick);
+    S.fb = m; S.sent = true;
+    if (S.G && S.G.phase === "q") rQ(S.G);
+  }
+  function rOrder(v, fb, spec) {
+    var a = $("gm-a"), h = "";
     a.className = "ans";
-    if (res) {
-      a.innerHTML = G.res.c.map(function (ix, k) { return '<div class="a ok" style="padding:10px 14px"><b>' + (k + 1) + ".</b> " + esc(q.opts[ix]) + "</div>"; }).join("");
+    if (fb) {
+      a.innerHTML = fb.c.map(function (ix, k) { return '<div class="a ok" style="padding:10px 14px"><b>' + (k + 1) + ".</b> " + esc(v.opts[ix]) + "</div>"; }).join("");
       return;
     }
-    var sent = S.myAns !== null;
-    h = q.opts.map(function (o, i) {
+    h = v.opts.map(function (o, i) {
       var pos = S.ord.indexOf(i);
-      return '<button class="a' + (pos >= 0 ? " me" : "") + '"' + (!spec && !sent && pos < 0 ? ' data-a="ord" data-v="' + i + '"' : " disabled") + ">" + (pos >= 0 ? "<b>" + (pos + 1) + ".</b> " : "") + esc(o) + "</button>";
+      return '<button class="a' + (pos >= 0 ? " me" : "") + '"' + (!spec && !S.sent && pos < 0 ? ' data-a="ord" data-v="' + i + '"' : " disabled") + ">" + (pos >= 0 ? "<b>" + (pos + 1) + ".</b> " : "") + esc(o) + "</button>";
     }).join("");
-    if (!spec && !sent) h += '<div class="row"><button class="btn ghost" data-a="ordundo"' + (S.ord.length ? "" : " disabled") + '>↩ Annulla</button><button class="btn" data-a="ordok"' + (S.ord.length === q.opts.length ? "" : " disabled") + ">Conferma</button></div>";
+    if (!spec && !S.sent) h += '<div class="row"><button class="btn ghost" data-a="ordundo"' + (S.ord.length ? "" : " disabled") + '>↩ Annulla</button><button class="btn" data-a="ordok"' + (S.ord.length === v.opts.length ? "" : " disabled") + ">Conferma</button></div>";
     a.innerHTML = h;
   }
-  function rGame(G) {
+  function rQ(G) {
     show("s-game");
-    var q = G.q, res = G.phase === "qres", p = meP(), spec = !p || p.spec, key = G.si + "-" + q.i;
-    if (S.barKey !== "q" + key) { S.barKey = "q" + key; S.myAns = null; S.ord = []; startBar("gm-bar", G.rem); }
-    $("gm-bar").parentNode.style.visibility = res ? "hidden" : "visible";
-    $("gm-l").textContent = E.GAMES[G.game].n + " · " + CAT[G.cat][0] + " · " + (q.i + 1) + "/" + q.n;
+    var p = meP(), v = S.v, spec = !p || p.spec, bar = $("gm-bar").parentNode, pr = $("gm-p"), a = $("gm-a");
     $("gm-r").textContent = p && !p.spec ? "⭐ " + p.score : DIFF[G.cfg.diff];
-    $("gm-q").textContent = q.text;
-    var pr = $("gm-p");
-    if (q.k === "tf") { pr.style.display = "block"; pr.style.fontSize = ""; pr.textContent = "Risposta proposta: " + q.prop; }
-    else if (q.k === "who") { pr.style.display = "block"; pr.style.fontSize = "18px"; pr.innerHTML = q.clues.map(function (c, i) { return '<div style="text-align:left;margin:4px 0"><b>' + (i + 1) + ".</b> " + esc(c) + "</div>"; }).join(""); }
+    $("gm-l").textContent = E.GAMES[G.game].n + " · " + CAT[G.cat][0] + (v && v.i !== undefined ? " · " + (v.i + 1) + "/" + v.n : "");
+    if (!v || v.spec || v.done) {
+      bar.style.visibility = "hidden"; pr.style.display = "none"; a.className = "ans";
+      $("gm-q").textContent = spec ? "Stai conducendo la partita" : (v && v.done ? "Hai finito la sessione!" : "La prima domanda sta per arrivare…");
+      a.innerHTML = '<div class="pan">' + progHtml(G) + "</div>";
+      $("gm-f").innerHTML = '<p class="mut">' + (spec || (v && v.done) ? "Quando tutti hanno finito comparirà la classifica parziale." : "") + "</p>";
+      return;
+    }
+    var fb = S.fb, nh = 0, ncl = 1;
+    if (!fb) { var e = el(); if (v.k === "who") ncl = 1 + Math.min(3, Math.floor(e / 6000)); if (v.k === "elim") nh = e >= 8500 ? 2 : e >= 4500 ? 1 : 0; S.sig = tsig(v); }
+    else ncl = 4;
+    if (S.bk !== S.vseq) { S.bk = S.vseq; startBar("gm-bar", v.dur); }
+    bar.style.visibility = fb ? "hidden" : "visible";
+    $("gm-q").textContent = v.text;
+    if (v.k === "tf") { pr.style.display = "block"; pr.style.fontSize = ""; pr.textContent = "Risposta proposta: " + v.prop; }
+    else if (v.k === "who") { pr.style.display = "block"; pr.style.fontSize = "18px"; pr.innerHTML = v.clues.slice(0, ncl).map(function (c, i) { return '<div style="text-align:left;margin:4px 0"><b>' + (i + 1) + ".</b> " + esc(c) + "</div>"; }).join(""); }
     else pr.style.display = "none";
-    var a = $("gm-a");
-    if (q.k === "order") rOrder(G, res, spec);
+    if (v.k === "order") rOrder(v, fb, spec);
     else {
-      a.className = "ans" + (q.k === "tf" ? " two" : "");
-      a.innerHTML = q.opts.map(function (o, i) {
-        var c = "a";
-        if (res) { if (i === G.res.c) c += " ok"; else if (S.myAns === i) c += " bad"; else c += " no"; }
-        else if (G.q.hid.indexOf(i) >= 0) c += " gone";
-        else if (S.myAns === i) c += " me";
-        else if (S.myAns !== null) c += " no";
-        var can = !res && !spec && S.myAns === null && G.q.hid.indexOf(i) < 0;
-        return '<button class="' + c + '"' + (can ? ' data-a="ans" data-v="' + i + '"' : " disabled") + ">" + esc(o) + "</button>";
+      a.className = "ans" + (v.k === "tf" ? " two" : "");
+      a.innerHTML = v.opts.map(function (o, i) {
+        var c = "a", hid = v.hide && v.hide.slice(0, nh).indexOf(i) >= 0;
+        if (fb) { if (i === fb.c) c += " ok"; else if (fb.pick === i) c += " bad"; else c += " no"; }
+        else if (hid) c += " gone";
+        else if (S.sel === i) c += " me";
+        else if (S.sent) c += " no";
+        var can = !fb && !S.sent && !hid && !spec;
+        return '<button class="' + c + '"' + (can ? ' data-a="ans" data-v="' + i + '"' : " disabled") + ">" + (S.sel === i && !fb ? "✔ " : "") + esc(o) + "</button>";
       }).join("");
     }
     var f = "";
-    if (res) {
-      var g = G.res.gain[S.pid] || 0;
-      if (!spec) f += '<div class="gain ' + (g ? "p" : "z") + '">' + (g ? "+" + g : "Nessun punto") + "</div>";
-      if (q.k === "order" && !spec && G.res.picks[S.pid]) { var n = 0; G.res.picks[S.pid].forEach(function (x, j) { if (x === G.res.c[j]) n++; }); f += '<p class="mut">Posizioni giuste: ' + n + "/" + q.opts.length + "</p>"; }
-      f += '<p class="mut">' + esc(G.res.r) + "</p>";
-      if (G.res.bonus && G.res.bonus.length) f += '<div class="pan" style="padding:6px 10px">' + G.res.bonus.map(function (b) { var B = E.BONUS[b.k]; return '<div class="pl">' + av(playerOf(G, b.p), "s") + '<span class="nm">' + dn(playerOf(G, b.p)) + '</span><span class="pill">' + B.e + " " + B.n + " +" + b.v + "</span></div>"; }).join("") + "</div>";
-      f += '<div class="mem" style="justify-content:center;flex-wrap:wrap;margin-top:6px">' + G.players.filter(function (x) { return !x.spec; }).map(function (x) {
-        var ok = okPick(G, x.id); return '<span class="chip">' + av(x, "s") + (ok === null ? "⏱️" : ok ? "✅" : "❌") + "</span>";
-      }).join(" ") + "</div>";
-    } else {
-      var live = G.players.filter(function (x) { return !x.spec && x.conn; });
-      var pend = live.filter(function (x) { return G.answered.indexOf(x.id) < 0; });
-      f += '<p class="mut">' + (S.myAns !== null ? "Risposta inviata · " : "") + G.answered.length + " / " + live.length + " hanno risposto</p>";
-      if (S.myAns !== null && pend.length) f += '<p class="mut">Aspettiamo: ' + pend.map(function (x) { return dn(x); }).join(", ") + (pend.length === 1 ? " (al massimo 7 secondi)" : "") + "</p>";
-      if (spec) f += '<p class="mut">Stai conducendo la partita.</p>';
-    }
+    if (fb) {
+      f += '<div class="gain ' + (fb.g ? "p" : "z") + '">' + (fb.g ? "+" + fb.g : (fb.pick === null ? "Tempo scaduto" : "Nessun punto")) + "</div>";
+      if (v.k === "order") f += '<p class="mut">Posizioni giuste: ' + fb.pos + "/" + v.opts.length + "</p>";
+      f += '<p class="mut">' + esc(fb.r) + "</p>";
+    } else if (S.sent) f += '<p class="mut">Risposta inviata…</p>';
     $("gm-f").innerHTML = f;
   }
 
@@ -410,10 +427,10 @@
       case "start": var r = e.start(); if (r) toast(r); break;
       case "pu": S.puOn = !S.puOn; rVote(G); break;
       case "vote": p = meP(); S.myVote = +v; send({ t: "vote", c: +v, pu: S.puOn && p && p.pu }); rVote(G); break;
-      case "ans": S.myAns = +v; send({ t: "ans", i: +v }); rGame(G); break;
-      case "ord": if (S.ord.indexOf(+v) < 0 && S.myAns === null) S.ord.push(+v); rGame(G); break;
-      case "ordundo": if (S.myAns === null) S.ord.pop(); rGame(G); break;
-      case "ordok": if (S.myAns === null && S.ord.length === G.q.opts.length) { S.myAns = 1; send({ t: "ans", o: S.ord }); rGame(G); } break;
+      case "ans": if (S.sent || !S.v) break; S.sel = +v; S.sent = true; send({ t: "ans", q: S.v.i, i: +v, ms: Math.round(el()) }); rQ(G); break;
+      case "ord": if (S.ord.indexOf(+v) < 0 && !S.sent) S.ord.push(+v); rQ(G); break;
+      case "ordundo": if (!S.sent) S.ord.pop(); rQ(G); break;
+      case "ordok": if (!S.sent && S.v && S.ord.length === S.v.opts.length) { S.sent = true; send({ t: "ans", q: S.v.i, o: S.ord, ms: Math.round(el()) }); rQ(G); } break;
       case "view": S.view = +v; render(G); break;
       case "next": e.next(); break;
       case "rematch": e.rematch(v === "1"); break;
@@ -439,6 +456,6 @@
     setTimeout(go, 3600);
     if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) navigator.serviceWorker.register("sw.js").catch(function () { });
   }
-  window.BA = { render: render, S: S, act: act, init: init };
+  window.BA = { render: render, S: S, act: act, init: init, pm: hostPm };
   if (!window.__BA_TEST) init();
 })();
